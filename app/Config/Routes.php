@@ -11,4 +11,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api', 'filter' => 'apikey
 
     // $routes->resource('lokasi', ['controller' => 'Lokasi']); 
     // $routes->resource('cuaca', ['controller' => 'Cuaca']);
+    $routes->get('backups', 'Backup::index');
+    $routes->post('backups', 'Backup::create');
+    $routes->get('backups/(:segment)/verify', 'Backup::verify/$1');
 });

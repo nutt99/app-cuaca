@@ -1,4 +1,5 @@
 <?php
+namespace App\Controllers\Api;
 
 use CodeIgniter\RESTful\ResourceController;
 
@@ -12,6 +13,17 @@ class Backup extends ResourceController
             'size' => filesize($f),
             'time' => date('c', filemtime($f)),
         ], $files));
+    }
+
+    public function create()
+    {
+        $service = new \App\Services\BackupService();
+        try {
+            $result = $service->run();
+            return $this->respondCreated($result);
+        } catch (\RuntimeException $e) {
+            return $this->failServerError($e->getMessage());
+        }
     }
 
     public function verify(string $name)
