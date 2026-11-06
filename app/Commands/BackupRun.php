@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Commands;
 
 use CodeIgniter\CLI\BaseCommand;
@@ -15,8 +16,8 @@ class BackupRun extends BaseCommand
     {
         try {
             $service = new BackupService();
-            $result = $service->run();
-            CLI::write("OK " . $result['file'], 'green');
+            $result  = $service->run();
+            CLI::write("OK {$result['file']} ({$result['size']} bytes)", 'green');
         } catch (\Exception $e) {
             CLI::error("Gagal: " . $e->getMessage());
         }
