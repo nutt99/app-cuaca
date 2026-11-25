@@ -22,20 +22,33 @@ class ApiKeyFilter implements FilterInterface
         $adminToken = env('API_SECRET', 'admin-secret-token');
         $dosenToken = env('DOSEN_TOKEN', 'token-dosen');
 
-        // Jika tidak ada token atau token tidak dikenali -> 401 Unauthorized
-        if ($token === '' || ($token !== $adminToken && $token !== $dosenToken)) {
-            return service('response')->setStatusCode(401)->setJSON([
-                'status'  => 'error',
-                'message' => 'Token atau API key tidak valid',
-            ]);
-        }
+        $path = trim($request->getUri()->getPath(), '/');
+        $isBackup = str_contains($path, 'backups');
 
-        // Jika menggunakan token dosen -> 403 Forbidden (Sesuai SS-7-5)
-        if ($token === $dosenToken) {
-            return service('response')->setStatusCode(403)->setJSON([
-                'status'  => 'error',
-                'message' => 'Forbidden: Role dosen tidak memiliki akses untuk fitur backup',
-            ]);
+        if ($isBackup) {
+            // Jika tidak ada token atau token tidak dikenali -> 401 Unauthorized
+            if ($token === '' || ($token !== $adminToken && $token !== $dosenToken)) {
+                return service('response')->setStatusCode(401)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'API key tidak valid',
+                ]);
+            }
+
+            // Jika menggunakan token dosen -> 403 Forbidden (Sesuai SS-7-5)
+            if ($token === $dosenToken) {
+                return service('response')->setStatusCode(403)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Forbidden: Role dosen tidak memiliki akses untuk fitur backup',
+                ]);
+            }
+        } else {
+            // Endpoint umum (lokasi, cuaca): harus cocok dengan API_SECRET
+            if ($token === '' || $token !== $adminToken) {
+                return service('response')->setStatusCode(401)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'API key tidak valid',
+                ]);
+            }
         }
     }
 

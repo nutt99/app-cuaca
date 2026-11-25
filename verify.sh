@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-FILE=$(ls -t "$HOME"/backup/db_cuaca/db_cuaca_*.dump | head -1)
+FILE=$(ls -t "$HOME"/backup/db_cuaca/db_cuaca_*.dump | { head -n 1; cat > /dev/null; })
 sha256sum -c "$FILE.sha256"
 
 docker exec -i -e PGPASSFILE=/root/.pgpass postgres \
