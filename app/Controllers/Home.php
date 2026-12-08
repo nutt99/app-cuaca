@@ -8,6 +8,7 @@ class Home extends BaseController
 {
     public function index(): string
     {
+        session()->set('dashboard_ui', true);
         return view('dashboard_cuaca');
     }
 
@@ -24,14 +25,22 @@ class Home extends BaseController
             ]);
         }
 
-        $res = ApiClient::post($urlC . '/api/wilayah/kirim-ke-cuaca', []);
-        return $this->response->setStatusCode($res['code'] ?: 500)->setJSON($res['body'] ?? [
+        $res  = ApiClient::post($urlC . '/api/wilayah/kirim-ke-cuaca', []);
+        $code = (int) ($res['code'] ?? 0);
+
+        if ($code >= 500 || $code === 0) {
+            return $this->response->setStatusCode(424)->setJSON([
+                'status'  => 'error',
+                'message' => "Server App C ({$urlC}) mengembalikan HTTP {$code}",
+            ]);
+        }
+
+        return $this->response->setStatusCode($code)->setJSON($res['body'] ?? [
             'status'  => 'error',
-            'message' => 'Tidak ada respon dari App C',
+            'message' => 'Respon App C tidak valid',
         ]);
     }
 
-    // GET /proxy/ringkasan-c -> mengambil data gabungan gempa + kota + cuaca dari App C
     public function ringkasanAppC()
     {
         $urlC = rtrim((string) env('URL_APP_C', ''), '/');
@@ -42,7 +51,16 @@ class Home extends BaseController
             ]);
         }
 
-        $res = ApiClient::get($urlC . '/api/wilayah/ringkasan');
-        return $this->response->setStatusCode($res['code'] ?: 500)->setJSON($res['body'] ?? []);
+        $res  = ApiClient::get($urlC . '/api/wilayah/ringkasan');
+        $code = (int) ($res['code'] ?? 0);
+
+        if ($code >= 500 || $code === 0) {
+            return $this->response->setStatusCode(424)->setJSON([
+                'status'  => 'error',
+                'message' => "Server App C ({$urlC}) mengembalikan HTTP {$code}",
+            ]);
+        }
+
+        return $this->response->setStatusCode($code)->setJSON($res['body'] ?? []);
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Libraries;
 
 class ApiClient
@@ -6,9 +7,14 @@ class ApiClient
     private static function opsi(array $tambahan = []): array
     {
         return array_merge([
-            'timeout' => 20,
-            'http_errors' => false,
-            'headers' => ['X-API-KEY' => env('API_SECRET'), 'Accept' => 'application/json'],
+            'timeout'         => 60,
+            'connect_timeout' => 10,
+            'http_errors'     => false,
+            'headers'         => [
+                'X-API-KEY'    => env('API_SECRET'),
+                'Accept'       => 'application/json',
+                'Content-Type' => 'application/json',
+            ]
         ], $tambahan);
     }
 
@@ -39,7 +45,9 @@ class ApiClient
     {
         try {
             $res = \Config\Services::curlrequest()->get($url, [
-                'timeout' => 20, 'http_errors' => false, 'query' => $query,
+                'timeout' => 20,
+                'http_errors' => false,
+                'query' => $query,
             ]);
             return $res->getStatusCode() == 200 ? json_decode($res->getBody(), true) : null;
         } catch (\Throwable $e) {
