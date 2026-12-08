@@ -22,11 +22,11 @@ class ApiKeyFilter implements FilterInterface
         $adminToken = env('API_SECRET', 'admin-secret-token');
         $dosenToken = env('DOSEN_TOKEN', 'token-dosen');
 
-        $path = trim($request->getUri()->getPath(), '/');
+        $path     = trim($request->getUri()->getPath(), '/');
         $isBackup = str_contains($path, 'backups');
 
         if ($isBackup) {
-            // Jika tidak ada token atau token tidak dikenali -> 401 Unauthorized
+            // Backup tetap wajib memakai token eksplisit (tidak bisa lewat session dashboard)
             if ($token === '' || ($token !== $adminToken && $token !== $dosenToken)) {
                 return service('response')->setStatusCode(401)->setJSON([
                     'status'  => 'error',
@@ -34,7 +34,6 @@ class ApiKeyFilter implements FilterInterface
                 ]);
             }
 
-            // Jika menggunakan token dosen -> 403 Forbidden (Sesuai SS-7-5)
             if ($token === $dosenToken) {
                 return service('response')->setStatusCode(403)->setJSON([
                     'status'  => 'error',
@@ -42,8 +41,10 @@ class ApiKeyFilter implements FilterInterface
                 ]);
             }
         } else {
-            // Endpoint umum (lokasi, cuaca): harus cocok dengan API_SECRET
-            if ($token === '' || $token !== $adminToken) {
+            // Endpoint umum (lokasi, cuaca, proxy): lolos jika API_SECRET cocok ATAU berasal dari dashboard UI
+            $isDashboardUi = session()->get('dashboard_ui') === true;
+
+            if (! $isDashboardUi && ($token === '' || $token !== $adminToken)) {
                 return service('response')->setStatusCode(401)->setJSON([
                     'status'  => 'error',
                     'message' => 'API key tidak valid',

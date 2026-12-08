@@ -7,7 +7,7 @@ class Backup extends ResourceController
 {
     public function index()
     {
-        $files = glob(WRITEPATH . 'backups/db_cuaca_*.dump');
+        $files = glob(WRITEPATH . 'backups/db_cuaca_*.dump') ?: [];
         return $this->respond(array_map(fn($f) => [
             'file' => basename($f),
             'size' => filesize($f),
@@ -33,21 +33,26 @@ class Backup extends ResourceController
         }
 
         $file = WRITEPATH . 'backups/' . $name;
-        if (!is_file($file)) {
-            return $this->failNotFound();
+        if (! is_file($file)) {
+            return $this->failNotFound('File backup tidak ditemukan');
         }
 
-        $sumok = hash_equals(
-            trim(file_get_contents("$file.sha256")),
-            hash_file('sha256', $file)
-        );
+        $shaFile = "$file.sha256";
+        $sumok   = false;
+        if (is_file($shaFile)) {
+            $expectedHash = trim((string) file_get_contents($shaFile));
+            $actualHash   = hash_file('sha256', $file);
+            if ($expectedHash !== '' && $actualHash !== false) {
+                $sumok = hash_equals($expectedHash, $actualHash);
+            }
+        }
 
         exec('docker exec -i postgres pg_restore -l < ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 
         return $this->respond([
-            'file'      => $name,
-            'checksum'  => $sumok,
-            'readable'  => $code === 0,
+            'file'     => $name,
+            'checksum' => $sumok,
+            'readable' => $code === 0,
         ]);
     }
 }

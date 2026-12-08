@@ -14,15 +14,29 @@ class Cuaca extends ResourceController
     {
         set_time_limit(0);
 
-        $input = $this->request->getJSON(true) ?: $this->request->getPost();
+        $input  = $this->request->getJSON(true) ?: $this->request->getPost();
         $daftar = $input['lokasi'] ?? [];
-        if (!$daftar) {
-            return $this->failValidationErrors('Daftar lokasi kosong');
+
+        if (! is_array($daftar) || $daftar === []) {
+            return $this->failValidationErrors('Daftar lokasi kosong atau format tidak valid');
         }
 
-        $lokModel = new LokasiModel();
+        foreach ($daftar as $i => $l) {
+            if (
+                ! is_array($l)
+                || ! isset($l['kota_id'], $l['nama'], $l['latitude'], $l['longitude'])
+                || ! is_numeric($l['kota_id'])
+                || trim((string) $l['nama']) === ''
+                || ! is_numeric($l['latitude'])
+                || ! is_numeric($l['longitude'])
+            ) {
+                return $this->failValidationErrors("Item lokasi ke-{$i} tidak lengkap atau tipe datanya tidak valid");
+            }
+        }
+
+        $lokModel   = new LokasiModel();
         $cuacaModel = new CuacaModel();
-        $terkirim = [];
+        $terkirim   = [];
 
         foreach (array_chunk($daftar, 50) as $kelompok) {
             $json = ApiClient::publik('https://api.open-meteo.com/v1/forecast', [
@@ -32,7 +46,7 @@ class Cuaca extends ResourceController
                 'timezone'  => 'Asia/Jakarta',
             ]);
 
-            if (!$json) {
+            if (! $json) {
                 return $this->failServerError('Open-Meteo tidak bisa diakses');
             }
             if (isset($json['current'])) {
@@ -40,20 +54,20 @@ class Cuaca extends ResourceController
             }
 
             foreach ($kelompok as $i => $l) {
-                $lok = $lokModel->where('kota_id', $l['kota_id'])->first();
+                $lok = $lokModel->where('kota_id', (int) $l['kota_id'])->first();
                 if ($lok) {
                     $lokId = (int) $lok['id'];
                     $lokModel->update($lokId, [
-                        'nama'      => $l['nama'],
-                        'latitude'  => $l['latitude'],
-                        'longitude' => $l['longitude'],
+                        'nama'      => trim((string) $l['nama']),
+                        'latitude'  => (float) $l['latitude'],
+                        'longitude' => (float) $l['longitude'],
                     ]);
                 } else {
                     $lokId = (int) $lokModel->insert([
-                        'kota_id'   => $l['kota_id'],
-                        'nama'      => $l['nama'],
-                        'latitude'  => $l['latitude'],
-                        'longitude' => $l['longitude'],
+                        'kota_id'   => (int) $l['kota_id'],
+                        'nama'      => trim((string) $l['nama']),
+                        'latitude'  => (float) $l['latitude'],
+                        'longitude' => (float) $l['longitude'],
                     ]);
                 }
 
@@ -69,9 +83,22 @@ class Cuaca extends ResourceController
             }
         }
 
-        $balik = ApiClient::post(env('URL_APP_C') . '/api/cuaca-masuk', ['cuaca' => $terkirim]);
+        $urlC = rtrim((string) env('URL_APP_C', ''), '/');
+        if ($urlC !== '') {
+            $balik = ApiClient::post($urlC . '/api/cuaca-masuk', ['cuaca' => $terkirim]);
+        } else {
+            $balik = [
+                'code' => 400,
+                'body' => [
+                    'status'  => 'error',
+                    'message' => 'URL_APP_C belum diatur di file .env',
+                ],
+            ];
+        }
+
         return $this->respondCreated([
             'disimpan'     => count($terkirim),
+            'status_app_c' => $balik['code'],
             'respon_app_c' => $balik['body'] ?? null,
         ]);
     }
@@ -79,7 +106,7 @@ class Cuaca extends ResourceController
     // GET /api/cuaca: cuaca terbaru tiap lokasi
     public function index()
     {
-        $db = \Config\Database::connect();
+        $db   = \Config\Database::connect();
         $rows = $db->query("
             SELECT l.kota_id, l.nama, l.latitude, l.longitude, c.suhu, c.hujan, c.waktu 
             FROM lokasi l 
@@ -98,7 +125,7 @@ class Cuaca extends ResourceController
                 'waktu'     => $r['waktu'],
             ];
         }, $rows);
-        
+
         return $this->respond($data);
     }
 }
